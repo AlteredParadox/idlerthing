@@ -46,7 +46,7 @@ RUN CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" go build -trimpath \
 # ---- final: minimal runtime ----
 # Track a current, supported Alpine branch; the minor tag picks up patch
 # releases with CVE fixes on every rebuild.
-FROM alpine:3.24
+FROM alpine:3.25
 # ca-certificates: outbound TLS (Prometheus scrapes, exchange rates, whois,
 # YABS links) fails without the roots. tzdata: correct local-time rendering.
 # busybox (already in the base) provides /bin/ping for the in-app ping tool

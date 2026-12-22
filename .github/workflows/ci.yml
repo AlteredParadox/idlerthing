@@ -79,6 +79,11 @@ jobs:
   # scripts/test-grids.cjs in headless Chromium against synthetic tables; it
   # needs no database or running instance. Required alongside `check`.
   #
+  # The settings pop-up is the same story (app.js plus what htmx's history
+  # cache does around the dialog), but its markup comes from the templates,
+  # so scripts/test-settings.cjs drives a real instance: built here, run by
+  # the script against a throwaway database.
+  #
   # Playwright is not a package.json dependency (the repo has no Node
   # toolchain), so the version is pinned here by hand; bump it together with
   # a Chromium that the script still passes on. The runner's own Node is
@@ -97,3 +102,12 @@ jobs:
 
       - name: Grid browser test
         run: NODE_PATH="$RUNNER_TEMP/grid/node_modules" node scripts/test-grids.cjs
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Settings browser test
+        run: |
+          go build -o "$RUNNER_TEMP/idlerthing" .
+          IDLERTHING_BIN="$RUNNER_TEMP/idlerthing" NODE_PATH="$RUNNER_TEMP/grid/node_modules" node scripts/test-settings.cjs

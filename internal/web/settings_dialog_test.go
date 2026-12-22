@@ -87,6 +87,14 @@ func TestSettingsDialogShell(t *testing.T) {
 				t.Fatalf("%s: missing %s", path, want)
 			}
 		}
+		// htmx history snapshots cover the shell only, and the dialog sits
+		// outside it: after the shell closes, before </body>.
+		if !strings.Contains(body, `<div class="shell" hx-history-elt>`) {
+			t.Fatalf("%s: the shell must be the htmx history element", path)
+		}
+		if _, tail, _ := strings.Cut(body, "</main>"); !strings.Contains(tail, `<dialog id="settings-dialog"`) {
+			t.Fatalf("%s: the dialog must come after the shell, outside the history element", path)
+		}
 		// The panel is fetched on demand, not shipped with every page.
 		if strings.Contains(body, "settings-panel") {
 			t.Fatalf("%s: the panel must not be rendered until it is opened", path)
@@ -238,6 +246,32 @@ func TestSettingsDialogRejectedSaveKeepsInput(t *testing.T) {
 	database.QueryRow("SELECT due_soon_amount, costs_exclude_unkept, theme FROM settings WHERE id = 1").Scan(&due, &exclude, &theme)
 	if due != 14 || exclude != 0 || theme != "dark" {
 		t.Fatalf("a rejected save stored something: due=%d exclude=%d theme=%s", due, exclude, theme)
+	}
+}
+
+// The standalone /settings page posts with htmx too. Its answers are the
+// same fragments, minus the dialog chrome: there is no dialog to close.
+func TestSettingsPageFragmentHasNoDialogChrome(t *testing.T) {
+	ts, _ := newTestServer(t)
+	client := authedClient(t, ts)
+
+	vals := validSettings()
+	vals.Set("due_soon_amount", "999")
+	resp := hxDo(t, client, ts, http.MethodPost, "/settings", ts.URL+"/settings", vals)
+	body := readBody(t, resp)
+	resp.Body.Close()
+	if !strings.Contains(body, "Nothing was saved") || !strings.Contains(body, `<h1 class="settings-title">`) {
+		t.Fatalf("expected the rejected panel with the page heading:\n%s", body)
+	}
+	if strings.Contains(body, "data-settings-close") || strings.Contains(body, "<html") {
+		t.Fatal("a fragment for the standalone page must carry neither a close button nor a whole page")
+	}
+
+	// A good save from the page goes back to the page.
+	resp = hxDo(t, client, ts, http.MethodPost, "/settings", ts.URL+"/settings", validSettings())
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("HX-Redirect") != "/settings" {
+		t.Fatalf("save from the page: %d, HX-Redirect %q", resp.StatusCode, resp.Header.Get("HX-Redirect"))
 	}
 }
 

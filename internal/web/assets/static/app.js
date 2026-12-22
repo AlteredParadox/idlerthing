@@ -144,8 +144,8 @@ document.addEventListener('input', function (e) {
     const notice = document.createElement('div');
     notice.className = 'settings-notice settings-notice-err';
     notice.setAttribute('role', 'alert');
-    notice.setAttribute('data-settings-failed', '');
-    notice.setAttribute('data-settings-reveal', '');
+    notice.dataset.settingsFailed = '';
+    notice.dataset.settingsReveal = '';
     notice.textContent = 'That did not go through. Reload the page and try again.';
     panel.querySelector('.settings-body')?.prepend(notice);
     reveal();

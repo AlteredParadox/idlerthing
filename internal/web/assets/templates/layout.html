@@ -30,7 +30,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   <script src="/static/app.js?v={{.AssetV}}" defer></script>
 </head>
 <body{{if .Compact}} class="compact"{{end}} data-grid-user="{{if .User}}{{.User.ID}}{{else}}public{{end}}">
-<div class="shell">
+{{/* hx-history-elt: htmx snapshots THIS element (not all of <body>) into
+     sessionStorage when a list is sorted/filtered with hx-push-url, and
+     swaps it back on Back/Forward. The settings dialog below is outside it
+     on purpose — so nothing shown in the dialog (a freshly revealed API
+     token above all) can ever land in a snapshot, and a history restore
+     never replaces the dialog element app.js is holding. */}}
+<div class="shell" hx-history-elt>
   <aside class="sidebar">
     <div class="logo">
       <span class="logo-mark">i</span>

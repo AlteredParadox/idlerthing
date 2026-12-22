@@ -21,6 +21,7 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -131,11 +132,21 @@ func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 	s.renderSettings(w, r, view)
 }
 
-// renderSettings renders the whole panel — into the dialog for htmx, as the
+// fromSettingsPage reports whether an htmx request was issued from the
+// standalone /settings page rather than from the dialog on some other page.
+// The page's forms post with htmx too (same markup), and there is no dialog
+// on it (layout.html), so HX-Current-URL tells the two apart.
+func fromSettingsPage(r *http.Request) bool {
+	u, err := url.Parse(r.Header.Get("HX-Current-URL"))
+	return err == nil && u.Path == routeSettings
+}
+
+// renderSettings renders the whole panel — as a fragment for htmx (dialog
+// chrome included unless the request came from the standalone page), as the
 // standalone page otherwise.
 func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, view settingsView) {
 	if isHTMX(r) {
-		view.Dialog = true
+		view.Dialog = !fromSettingsPage(r)
 		s.renderSettingsPart(w, r, tmplSettingsPanel, view)
 		return
 	}

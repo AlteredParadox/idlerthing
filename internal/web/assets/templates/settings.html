@@ -198,7 +198,7 @@ test result), so an error in one does not reset the others.
 
 {{/* The outcome of "Test connection": the saved URL is what gets tested. */}}
 {{define "settings_prom_result"}}{{with .Data.PromNotice -}}
-<span class="settings-inline-{{.Kind}}" role="status" data-settings-reveal>{{.Message}}</span>
+<output class="settings-inline-{{.Kind}}" data-settings-reveal>{{.Message}}</output>
 {{- else -}}
 Tests the saved URL — save first after changing it.
 {{- end}}{{end}}
@@ -238,10 +238,10 @@ Tests the saved URL — save first after changing it.
   <h3 class="settings-label">API token</h3>
   {{template "settings_notice" $v.TokenNotice}}
   {{if $v.RevealedToken}}
-  <div class="settings-notice settings-notice-ok" role="status" data-settings-reveal>
+  <output class="settings-notice settings-notice-ok" data-settings-reveal>
     Your new API token — copy it now, it will not be shown again:
-    <div class="token-reveal mono">{{$v.RevealedToken}}</div>
-  </div>
+    <span class="token-reveal mono">{{$v.RevealedToken}}</span>
+  </output>
   {{end}}
   <p class="settings-note">
     {{if $v.TokenSet}}A token is currently set. Generating a new one replaces it.{{else}}No token set. The API is disabled until you generate one.{{end}}

@@ -104,6 +104,7 @@ type serversListView struct {
 	Locations      int
 	MonthlyUSD     string // "$12.34/mo" or "—"
 	YearlyUSD      string // "$148.08/yr" or "—"
+	CostNote       string // "excl. N not kept" when the setting dropped servers
 	RowCount       int
 	ShortHostnames bool
 	HiddenCols     map[string]bool
@@ -143,9 +144,9 @@ func (s *Server) handleServerList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var monthlyCost, yearlyCost string
+	var monthlyCost, yearlyCost, costNote string
 	if !isHX {
-		monthlyCost, yearlyCost = s.costPairUSDFor(r, model.ServiceServer)
+		monthlyCost, yearlyCost, costNote = s.costCardsFor(r, model.ServiceServer)
 	}
 	view := serversListView{
 		listNav:        listNav{Base: routeServers, Status: opts.Status, Q: opts.Q, Sort: opts.Sort, Dir: opts.Dir},
@@ -155,6 +156,7 @@ func (s *Server) handleServerList(w http.ResponseWriter, r *http.Request) {
 		Locations:      locations,
 		MonthlyUSD:     monthlyCost,
 		YearlyUSD:      yearlyCost,
+		CostNote:       costNote,
 		RowCount:       len(items),
 		ShortHostnames: s.shortHostnames(r),
 		HiddenCols:     s.hiddenCols(r),

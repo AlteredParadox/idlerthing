@@ -26,11 +26,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   <link rel="icon" href="/static/favicon.svg?v={{.AssetV}}-{{.AccentC}}" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css?v={{.AssetV}}">
   <link rel="stylesheet" href="/static/accent.css?c={{.AccentC}}">
+  {{/* A Back/Forward to a page htmx has no snapshot of is a normal page
+       load. htmx's default is to refetch it as an htmx request, which the
+       list handlers answer with just their table — and that would be
+       swapped in as the whole page. */}}
+  <meta name="htmx-config" content='{"refreshOnHistoryMiss":true}'>
   <script src="/static/htmx.min.js?v={{.AssetV}}" defer></script>
   <script src="/static/app.js?v={{.AssetV}}" defer></script>
 </head>
 <body{{if .Compact}} class="compact"{{end}} data-grid-user="{{if .User}}{{.User.ID}}{{else}}public{{end}}">
-<div class="shell">
+{{/* hx-history-elt: htmx snapshots THIS element (not all of <body>) into
+     sessionStorage when a list is sorted/filtered with hx-push-url, and
+     swaps it back on Back/Forward. The settings dialog below is outside it
+     on purpose — so nothing shown in the dialog (a freshly revealed API
+     token above all) can ever land in a snapshot, and a history restore
+     never replaces the dialog element app.js is holding. */}}
+<div class="shell" hx-history-elt>
   <aside class="sidebar">
     <div class="logo">
       <span class="logo-mark">i</span>
@@ -95,7 +106,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
     <div class="sidebar-foot">
       <div class="foot-row">
-        <a class="nav-item{{if eq .Nav "settings"}} active{{end}}" href="/settings">
+        {{/* With script the link opens the settings pop-up (app.js); without,
+             or on /settings itself, it is an ordinary link to that page. */}}
+        <a class="nav-item{{if eq .Nav "settings"}} active{{end}}" href="/settings"{{if and .User (ne .Nav "settings")}} data-settings-open aria-haspopup="dialog"{{end}}>
           <span class="nav-label">Settings</span>
         </a>
         <form method="post" action="/prefs/theme" class="theme-form">
@@ -120,6 +133,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     {{template "content" .}}
   </main>
 </div>
+{{if and .User (ne .Nav "settings")}}
+<dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+  <div id="settings-root"></div>
+</dialog>
+{{end}}
 </body>
 </html>
 {{end}}

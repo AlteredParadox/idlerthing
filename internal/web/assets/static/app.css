@@ -280,6 +280,8 @@ h1 { font-size: 18px; font-weight: 600; margin: 0; }
   margin-bottom: 6px;
 }
 .stat-value { font-size: 22px; font-weight: 600; }
+/* caption under a total, e.g. "excl. 2 not kept" */
+.stat-note { font-size: 11px; color: var(--mut); margin-top: 2px; }
 
 /* ---------- Flash banner ---------- */
 .flash {
@@ -846,6 +848,7 @@ select:focus { outline: none; border-color: var(--acc); }
 
 /* settings: one-time token reveal */
 .token-reveal {
+  display: block;
   margin-top: 8px;
   padding: 8px 10px;
   background: var(--panel2);
@@ -1191,3 +1194,166 @@ select:focus { outline: none; border-color: var(--acc); }
 .ybs-bar * { fill: none; stroke-width: 6px; vector-effect: non-scaling-stroke; }
 .ybs-bar-track { stroke: var(--panel2); }
 .ybs-bar-fill { stroke: var(--acc); }
+
+/* ---------- Settings pop-up ----------
+   One panel, shown in a modal <dialog> (the sidebar link) or inline as the
+   /settings page. Rows are label-left / control-right. */
+.settings-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  margin: 8vh auto auto;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+.settings-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.settings-panel {
+  width: min(540px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.settings-dialog .settings-panel {
+  width: min(540px, calc(100vw - 32px));
+  max-height: 84vh;
+  max-height: 84dvh;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--bd);
+}
+.settings-title { font-size: 15px; font-weight: 600; margin: 0; }
+.settings-close { border-color: transparent; color: var(--mut); }
+.settings-close:hover { color: var(--tx); }
+.settings-body {
+  /* no bottom padding: the sticky Save bar must sit flush on the bottom
+     edge, or rows show through the gap beneath it */
+  padding: 2px 16px 0;
+  overflow-y: auto;
+  /* reaching either end must not start scrolling the page underneath */
+  overscroll-behavior: contain;
+}
+.settings-section {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--bd);
+}
+.settings-body > .settings-section:last-child { border-bottom: none; padding-bottom: 16px; }
+.settings-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mut);
+  margin: 0 0 10px;
+}
+.settings-note { font-size: 12px; color: var(--mut); margin: 0; }
+p.settings-note:not(:last-child) { margin-bottom: 10px; }
+.settings-notice {
+  display: block; /* also used on <output>, which is inline by default */
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--mut);
+  border-radius: 6px;
+  background: var(--panel2);
+  padding: 8px 10px;
+  margin: 12px 0 10px;
+  font-size: 13px;
+}
+.settings-section > .settings-notice { margin-top: 0; }
+.settings-notice-ok { border-left-color: var(--ok); }
+.settings-notice-err { border-left-color: var(--err); }
+.settings-inline-ok { color: var(--ok); }
+.settings-inline-err { color: var(--err); }
+.settings-links { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Save stays in reach while the settings sections scroll, and scrolls away
+   with its form once the account sections (which have their own buttons)
+   come up — so it never looks like it would also save a typed password. */
+.settings-save {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -1px;
+  padding: 10px 0;
+  background: var(--panel);
+  border-top: 1px solid var(--bd);
+  border-bottom: 1px solid var(--bd);
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.pref-row:last-child { margin-bottom: 0; }
+.pref-row-end { justify-content: flex-end; }
+.pref-row > .settings-note { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pref-stack { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.pref-name { font-size: 13px; color: var(--tx); }
+.pref-err { font-size: 11px; color: var(--err); text-align: right; margin: -6px 0 10px; }
+.pref-select { width: auto; padding: 5px 8px; }
+input.pref-input { width: 5.5rem; padding: 5px 8px; text-align: center; }
+input.pref-input-hex { width: 6.5rem; }
+input.pref-input-wide { width: 14rem; max-width: 100%; text-align: left; }
+.settings-panel input[aria-invalid="true"] { border-color: var(--err); }
+.accent-group { align-items: center; }
+.accent-group .color-swatch { width: 34px; height: 30px; flex: none; }
+.btn-sm { padding: 5px 10px; font-size: 13px; }
+
+/* segmented control: a radio group drawn as joined buttons */
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  background: var(--panel2);
+  overflow: hidden;
+}
+.seg label { position: relative; cursor: pointer; }
+.seg label + label { border-left: 1px solid var(--bd); }
+.seg input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.seg span {
+  display: block;
+  padding: 5px 11px;
+  font-size: 13px;
+  color: var(--mut);
+}
+.seg label:hover span { color: var(--tx); background: var(--hov); }
+/* same "selected" treatment as .pill.active: --accfg is picked for contrast
+   against whatever accent the user chose, in either theme */
+.seg input:checked + span {
+  background: var(--acc);
+  color: var(--accfg);
+  font-weight: 600;
+}
+.seg label:hover input:checked + span { background: var(--acc); color: var(--accfg); }
+.seg input:focus-visible + span { outline: 2px solid var(--tx); outline-offset: -2px; }
+
+@media (max-width: 560px) {
+  .settings-dialog { margin-top: 4vh; }
+  .settings-dialog .settings-panel {
+    width: calc(100vw - 16px);
+    max-height: 90vh;
+    max-height: 90dvh;
+  }
+}

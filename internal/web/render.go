@@ -40,7 +40,7 @@ type flash struct {
 }
 
 // assetVersion busts the immutable static-asset cache when assets change.
-const assetVersion = "32"
+const assetVersion = "33"
 
 // pageData is the root template context for full-page renders.
 type pageData struct {
@@ -115,6 +115,21 @@ var templateFuncs = template.FuncMap{
 		}
 		return m
 	},
+	// onOff maps a flag onto the "1"/"0" values of an on/off seg control.
+	"onOff": func(on bool) string {
+		if on {
+			return "1"
+		}
+		return "0"
+	},
+	// segOptions builds a seg control's options from value, label pairs.
+	"segOptions": func(pairs ...string) []segOption {
+		out := make([]segOption, 0, len(pairs)/2)
+		for i := 0; i+1 < len(pairs); i += 2 {
+			out = append(out, segOption{V: pairs[i], L: pairs[i+1]})
+		}
+		return out
+	},
 	// priceFmt renders e.g. "$12.00/mo".
 	"priceFmt": priceDisplay,
 	// indexDisk returns the (1-based) i-th disk or nil.
@@ -124,6 +139,12 @@ var templateFuncs = template.FuncMap{
 		}
 		return nil
 	},
+}
+
+// segOption is one choice of a segmented control (the "seg" partial).
+type segOption struct {
+	V string // submitted value
+	L string // visible label
 }
 
 // parseTemplates builds the registry: layout.html + every page template.

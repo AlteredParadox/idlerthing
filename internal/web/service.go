@@ -267,18 +267,41 @@ type detailView struct {
 
 // ---------- Shared pricing/detail helpers ----------
 
+// costKeepColumn is the SQL expression that says whether a service joined as
+// svc counts as "kept". Only servers carry the flag; every other service
+// type is always kept. The cost queries select it as a column rather than
+// filter on it, so one pass yields both the total and how many it left out.
+func costKeepColumn(serviceType int) string {
+	if serviceType == model.ServiceServer {
+		return "svc.keep"
+	}
+	return "1"
+}
+
+// unkeptCostNote is the caption under a cost card when the "leave servers
+// not being kept out of the totals" setting dropped something from it.
+func unkeptCostNote(excluded int) string {
+	if excluded <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("excl. %d not kept", excluded)
+}
+
 // costSumUSDFor sums pricings for one service type, normalized per month in
 // USD. Only ACTIVE services with active pricings count. With exchange rates
 // available all currencies convert; otherwise it degrades to summing USD
 // pricings only (native amounts show in the table regardless). One-time
 // pricings are excluded (MonthlyUSD rejects them).
-func (s *Server) costSumUSDFor(r *http.Request, serviceType int) float64 {
+//
+// With the costs_exclude_unkept setting on, servers that are not being kept
+// are left out too; excluded reports how many pricings that dropped.
+func (s *Server) costSumUSDFor(r *http.Request, serviceType int) (sum float64, excluded int) {
 	rows, err := s.db.QueryContext(r.Context(),
-		`SELECT p.currency, p.price, p.term FROM pricings p
+		`SELECT p.currency, p.price, p.term, `+costKeepColumn(serviceType)+` FROM pricings p
 		 JOIN `+model.ServiceTable[serviceType]+` svc ON svc.id = p.service_id AND svc.active = 1
 		 WHERE p.service_type = ? AND p.active = 1`, serviceType)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
 	// Drain + close the cursor BEFORE fetching rates — the exchange-rate
 	// fetch must not hold the single SQLite connection hostage.
@@ -286,38 +309,54 @@ func (s *Server) costSumUSDFor(r *http.Request, serviceType int) float64 {
 		currency string
 		price    float64
 		term     int
+		keep     int
 	}
 	var priceRows []priceRow
 	for rows.Next() {
 		var pr priceRow
-		if err := rows.Scan(&pr.currency, &pr.price, &pr.term); err != nil {
+		if err := rows.Scan(&pr.currency, &pr.price, &pr.term, &pr.keep); err != nil {
 			rows.Close()
-			return 0
+			return 0, 0
 		}
 		priceRows = append(priceRows, pr)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return 0
+		return 0, 0
 	}
 
+	excludeUnkept := s.memoSettings(r).ExcludeUnkeptCosts
 	rates, _ := s.rates.Get(r.Context())
-	sum := 0.0
 	for _, pr := range priceRows {
-		if v, ok := pricing.MonthlyUSDRaw(&model.Pricing{Currency: pr.currency, Price: pr.price, Term: pr.term}, rates); ok {
-			sum += v
+		v, ok := pricing.MonthlyUSDRaw(&model.Pricing{Currency: pr.currency, Price: pr.price, Term: pr.term}, rates)
+		if !ok {
+			continue
 		}
+		if excludeUnkept && pr.keep == 0 {
+			excluded++
+			continue
+		}
+		sum += v
 	}
-	return sum
+	return sum, excluded
 }
 
-// costPairUSDFor renders both cost cards from ONE aggregation pass.
-func (s *Server) costPairUSDFor(r *http.Request, serviceType int) (monthly, yearly string) {
-	sum := s.costSumUSDFor(r, serviceType)
+// costCardsFor renders both cost cards from ONE aggregation pass, plus the
+// caption saying how many servers the totals leave out ("" when none).
+func (s *Server) costCardsFor(r *http.Request, serviceType int) (monthly, yearly, note string) {
+	sum, excluded := s.costSumUSDFor(r, serviceType)
+	note = unkeptCostNote(excluded)
 	if sum <= 0 {
-		return "—", "—"
+		return "—", "—", note
 	}
-	return fmt.Sprintf("$%.2f/mo", sum), fmt.Sprintf("$%.2f/yr", sum*12)
+	return fmt.Sprintf("$%.2f/mo", sum), fmt.Sprintf("$%.2f/yr", sum*12), note
+}
+
+// costPairUSDFor is costCardsFor for the pages that show no caption (every
+// service type but servers has no keep flag, so there is never one to show).
+func (s *Server) costPairUSDFor(r *http.Request, serviceType int) (monthly, yearly string) {
+	monthly, yearly, _ = s.costCardsFor(r, serviceType)
+	return monthly, yearly
 }
 
 // pricingPairs renders a pricing as kv pairs for detail cards.

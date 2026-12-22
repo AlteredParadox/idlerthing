@@ -37,10 +37,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   <div class="stat-card">
     <div class="stat-label">Monthly cost</div>
     <div class="stat-value mono">{{$v.MonthlyCost}}</div>
+    {{if $v.CostNote}}<div class="stat-note">{{$v.CostNote}}</div>{{end}}
   </div>
   <div class="stat-card">
     <div class="stat-label">Yearly cost</div>
     <div class="stat-value mono">{{$v.YearlyCost}}</div>
+    {{if $v.CostNote}}<div class="stat-note">{{$v.CostNote}}</div>{{end}}
   </div>
   <div class="stat-card">
     <div class="stat-label">Due soon</div>

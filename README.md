@@ -14,8 +14,10 @@ benchmarks. SQLite storage, no cgo, no external services required.
   list with automatic due-date rollover, recently added, spec summary.
 - **Labels, notes, IPs, DNS** — attachable to every service; whois refresh
   via ipwho.is; lazy due-date advancement.
-- **Settings** — currencies, due-soon window, theme (dark/light), password
-  change, API token management.
+- **Settings** — a pop-up over whatever page you are on: currencies,
+  due-soon window, theme (dark/light), accent, password change, API token
+  management, and whether servers you are not keeping count towards the
+  cost totals.
 - **JSON API** — Bearer-token read access to everything, full CRUD for
   servers, paginated.
 - **Export/import** — full JSON export and CSV zip; restore with

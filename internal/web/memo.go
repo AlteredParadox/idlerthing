@@ -41,6 +41,8 @@ type settingsRow struct {
 	Compact           bool
 	PrometheusEnabled bool
 	PrometheusURL     string
+	// ExcludeUnkeptCosts leaves servers with keep = 0 out of cost totals.
+	ExcludeUnkeptCosts bool
 }
 
 // memo returns the request's memo (installed by loadSession; created
@@ -61,15 +63,16 @@ func (s *Server) memoSettings(r *http.Request) *settingsRow {
 	}
 	row := &settingsRow{Theme: "dark", AccentColor: defaultAccent}
 	var theme, accent, promURL string
-	var serversPublic, compact, promEnabled int
+	var serversPublic, compact, promEnabled, excludeUnkept int
 	err := s.db.QueryRowContext(r.Context(), `
 		SELECT default_currency, dashboard_currency, due_soon_amount,
 			recently_added_amount, theme, servers_public, accent_color,
-			compact_mode, prometheus_enabled, prometheus_url
+			compact_mode, prometheus_enabled, prometheus_url,
+			costs_exclude_unkept
 		FROM settings WHERE id = 1`).
 		Scan(&row.DefaultCurrency, &row.DashboardCurrency, &row.DueSoon,
 			&row.RecentlyAdded, &theme, &serversPublic, &accent, &compact,
-			&promEnabled, &promURL)
+			&promEnabled, &promURL, &excludeUnkept)
 	if err == nil {
 		row.Theme = theme
 		row.ServersPublic = serversPublic != 0
@@ -77,6 +80,7 @@ func (s *Server) memoSettings(r *http.Request) *settingsRow {
 		row.Compact = compact != 0
 		row.PrometheusEnabled = promEnabled != 0
 		row.PrometheusURL = promURL
+		row.ExcludeUnkeptCosts = excludeUnkept != 0
 	}
 	m.settings = row
 	return row

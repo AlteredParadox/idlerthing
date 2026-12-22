@@ -95,7 +95,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
     <div class="sidebar-foot">
       <div class="foot-row">
-        <a class="nav-item{{if eq .Nav "settings"}} active{{end}}" href="/settings">
+        {{/* With script the link opens the settings pop-up (app.js); without,
+             or on /settings itself, it is an ordinary link to that page. */}}
+        <a class="nav-item{{if eq .Nav "settings"}} active{{end}}" href="/settings"{{if and .User (ne .Nav "settings")}} data-settings-open aria-haspopup="dialog"{{end}}>
           <span class="nav-label">Settings</span>
         </a>
         <form method="post" action="/prefs/theme" class="theme-form">
@@ -120,6 +122,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     {{template "content" .}}
   </main>
 </div>
+{{if and .User (ne .Nav "settings")}}
+<dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+  <div id="settings-root"></div>
+</dialog>
+{{end}}
 </body>
 </html>
 {{end}}

@@ -750,3 +750,24 @@ func TestMigration0017KeepAndInitialPriceBackfill(t *testing.T) {
 		}
 	}
 }
+
+// 0018 adds the "leave servers not being kept out of the cost totals"
+// setting, off — an upgrade must not move anyone's totals.
+func TestMigration0018CostsExcludeUnkeptDefaultsOff(t *testing.T) {
+	db, err := Open(openTemp(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	migrateTo(t, db, 17)
+	if _, err := Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	var exclude int
+	if err := db.QueryRow("SELECT costs_exclude_unkept FROM settings WHERE id = 1").Scan(&exclude); err != nil {
+		t.Fatal(err)
+	}
+	if exclude != 0 {
+		t.Fatalf("costs_exclude_unkept = %d after upgrade, want 0", exclude)
+	}
+}

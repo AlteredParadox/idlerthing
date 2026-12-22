@@ -39,7 +39,7 @@ document.addEventListener('click', function (e) {
   }
 });
 
-// Keep the accent color picker and its hex text field in sync (settings page).
+// Keep the accent color picker and its hex text field in sync (settings panel).
 document.addEventListener('input', function (e) {
   if (e.target.classList.contains('color-swatch')) {
     const text = e.target.closest('.input-group')?.querySelector('input[type="text"]');
@@ -50,6 +50,109 @@ document.addEventListener('input', function (e) {
     if (picker && /^#[0-9a-fA-F]{6}$/.test(e.target.value)) picker.value = e.target.value;
   }
 });
+
+// Settings pop-up. The sidebar link (data-settings-open) fetches the panel
+// from GET /settings with htmx into #settings-root and shows it in a modal
+// <dialog>; its forms then post with htmx and swap their own part of the
+// panel. Without htmx or <dialog> the link stays an ordinary link to the
+// /settings page, which renders the same panel inline.
+(() => {
+  const dialog = document.getElementById('settings-dialog');
+  const canPop = dialog && typeof dialog.showModal === 'function' && window.htmx;
+  const root = () => document.getElementById('settings-root');
+  // Where a text selection drag began: releasing it over the backdrop must
+  // not count as a click on the backdrop.
+  let pressedOn = null;
+
+  // The panel is fetched fresh each time, so it never shows stale values —
+  // and a revealed API token does not linger in the page after closing.
+  function emptyPanel() {
+    const panel = root();
+    if (panel) panel.textContent = '';
+  }
+
+  // Bring a freshly swapped-in notice into view; after a rejected save, put
+  // the cursor in the first field that needs fixing.
+  function reveal() {
+    const panel = root();
+    const notice = panel?.querySelector('[data-settings-reveal]:not([data-revealed])');
+    if (!notice) return;
+    notice.dataset.revealed = '';
+    notice.scrollIntoView({block: 'nearest'});
+    panel.querySelector('[aria-invalid="true"]')?.focus({preventScroll: true});
+  }
+
+  // A request made for the panel that cannot be shown in it.
+  function forPanel(event) {
+    const panel = root();
+    const target = event.detail.target;
+    return panel && target && (target === panel || panel.contains(target) || panel.contains(event.detail.elt));
+  }
+
+  document.addEventListener('click', event => {
+    const opener = event.target.closest('[data-settings-open]');
+    if (opener) {
+      // Leave new-tab/new-window clicks and the no-pop-up case to the link.
+      if (!canPop || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (!dialog.open) htmx.ajax('GET', opener.getAttribute('href'), {target: '#settings-root', swap: 'innerHTML'});
+      return;
+    }
+    if (dialog?.open && event.target.closest('[data-settings-close]')) dialog.close();
+  });
+
+  if (dialog) {
+    dialog.addEventListener('pointerdown', event => { pressedOn = event.target; });
+    // The panel fills the dialog box, so a click that lands on the dialog
+    // element itself is a click on the backdrop.
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog && pressedOn === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', emptyPanel);
+  }
+
+  // A session that expired answers a panel request with a redirect to the
+  // sign-in page, which htmx follows; swapping that page into the panel
+  // would be nonsense, so go there for real instead.
+  document.addEventListener('htmx:beforeSwap', event => {
+    if (!forPanel(event)) return;
+    const landed = event.detail.xhr.responseURL;
+    if (landed && !new URL(landed).pathname.startsWith('/settings')) {
+      event.detail.shouldSwap = false;
+      window.location.assign(landed);
+    }
+  });
+
+  document.addEventListener('htmx:afterSwap', () => {
+    const panel = root();
+    if (!panel?.firstElementChild) return;
+    if (canPop && !dialog.open) dialog.showModal();
+    reveal();
+  });
+
+  // A failed request (server error, expired form token, no network): if the
+  // pop-up never opened, fall back to the page; if it is open, say so in it
+  // rather than leave a button that silently did nothing.
+  function failed(event) {
+    if (!forPanel(event)) return;
+    if (canPop && !dialog.open) {
+      window.location.assign('/settings');
+      return;
+    }
+    const panel = root();
+    panel.querySelector('[data-settings-failed]')?.remove();
+    const notice = document.createElement('div');
+    notice.className = 'settings-notice settings-notice-err';
+    notice.setAttribute('role', 'alert');
+    notice.setAttribute('data-settings-failed', '');
+    notice.setAttribute('data-settings-reveal', '');
+    notice.textContent = 'That did not go through. Reload the page and try again.';
+    panel.querySelector('.settings-body')?.prepend(notice);
+    reveal();
+  }
+  document.addEventListener('htmx:responseError', failed);
+  document.addEventListener('htmx:sendError', failed);
+})();
 
 // Customizable grids. Existing server width keys remain compatible; other tables
 // get independent keys based on their page, section and column names.

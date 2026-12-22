@@ -61,6 +61,7 @@ type dashboardView struct {
 	ActiveServices   int
 	MonthlyCost      string
 	YearlyCost       string
+	CostNote         string // "excl. N not kept" when the setting dropped servers
 	RatesNote        string
 	DueSoonCount     int
 	DueSoonDays      int
@@ -176,10 +177,10 @@ func (s *Server) computeDashboard(r *http.Request) (*dashboardView, error) {
 	var selects []string
 	for _, st := range model.OrderedServiceTypes {
 		selects = append(selects, fmt.Sprintf(
-			`SELECT p.currency, p.price, p.term FROM pricings p
+			`SELECT p.currency, p.price, p.term, %s AS keep FROM pricings p
 			 JOIN %s svc ON svc.id = p.service_id AND svc.active = 1
 			 WHERE p.service_type = %d AND p.active = 1 AND p.term != %d`,
-			model.ServiceTable[st], st, model.TermOneTime))
+			costKeepColumn(st), model.ServiceTable[st], st, model.TermOneTime))
 	}
 	rows, err := s.db.QueryContext(ctx, strings.Join(selects, " UNION ALL "))
 	if err != nil {
@@ -189,11 +190,12 @@ func (s *Server) computeDashboard(r *http.Request) (*dashboardView, error) {
 		currency string
 		price    float64
 		term     int
+		keep     int
 	}
 	var priceRows []priceRow
 	for rows.Next() {
 		var pr priceRow
-		if err := rows.Scan(&pr.currency, &pr.price, &pr.term); err != nil {
+		if err := rows.Scan(&pr.currency, &pr.price, &pr.term, &pr.keep); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -203,12 +205,22 @@ func (s *Server) computeDashboard(r *http.Request) (*dashboardView, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Servers that are not being kept drop out of the totals when the
+	// setting asks for it; the cards say how many, so a lower figure is
+	// never a silent one.
+	excluded := 0
 	for _, pr := range priceRows {
 		v, ok := pricing.MonthlyUSDRaw(&model.Pricing{Currency: pr.currency, Price: pr.price, Term: pr.term}, rates)
-		if ok {
-			monthlyUSD += v
+		if !ok {
+			continue
 		}
+		if settings.excludeUnkept && pr.keep == 0 {
+			excluded++
+			continue
+		}
+		monthlyUSD += v
 	}
+	view.CostNote = unkeptCostNote(excluded)
 	if !ratesOK {
 		view.RatesNote = "exchange rates unavailable — showing USD only"
 	}
@@ -332,6 +344,7 @@ type dashSettings struct {
 	currency      string
 	dueSoon       int
 	recentlyAdded int
+	excludeUnkept bool
 }
 
 func (s *Server) dashSettings(r *http.Request) dashSettings {
@@ -340,6 +353,7 @@ func (s *Server) dashSettings(r *http.Request) dashSettings {
 		currency:      settings.DashboardCurrency,
 		dueSoon:       settings.DueSoon,
 		recentlyAdded: settings.RecentlyAdded,
+		excludeUnkept: settings.ExcludeUnkeptCosts,
 	}
 	if out.dueSoon <= 0 {
 		out.dueSoon = 14

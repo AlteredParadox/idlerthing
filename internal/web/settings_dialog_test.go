@@ -95,6 +95,11 @@ func TestSettingsDialogShell(t *testing.T) {
 		if _, tail, _ := strings.Cut(body, "</main>"); !strings.Contains(tail, `<dialog id="settings-dialog"`) {
 			t.Fatalf("%s: the dialog must come after the shell, outside the history element", path)
 		}
+		// ...and a history entry with no snapshot is a full page load, never
+		// a list partial swapped in as the page.
+		if !strings.Contains(body, `<meta name="htmx-config" content='{"refreshOnHistoryMiss":true}'>`) {
+			t.Fatalf("%s: htmx must reload on a history miss", path)
+		}
 		// The panel is fetched on demand, not shipped with every page.
 		if strings.Contains(body, "settings-panel") {
 			t.Fatalf("%s: the panel must not be rendered until it is opened", path)

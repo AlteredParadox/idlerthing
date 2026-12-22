@@ -51,6 +51,24 @@ document.addEventListener('input', function (e) {
   }
 });
 
+// htmx history snapshots are of the page shell (hx-history-elt in
+// layout.html). They used to be of the whole <body>, shell wrapper included,
+// and they live in sessionStorage — which outlasts a reload. A tab that was
+// open across that change would restore an old snapshot into the shell on
+// Back, nesting a page inside the page. Drop the cache once per tab when its
+// shape is not the current one; a missing snapshot is just a page load
+// (refreshOnHistoryMiss, layout.html). Bump the shape if the history element
+// ever changes again.
+(() => {
+  const shape = 'shell';
+  try {
+    if (sessionStorage.getItem('idlerthing.history-shape') !== shape) {
+      sessionStorage.removeItem('htmx-history-cache');
+      sessionStorage.setItem('idlerthing.history-shape', shape);
+    }
+  } catch (_) { /* no storage, no history cache either */ }
+})();
+
 // Settings pop-up. The sidebar link (data-settings-open) fetches the panel
 // from GET /settings with htmx into #settings-root and shows it in a modal
 // <dialog>; its forms then post with htmx and swap their own part of the

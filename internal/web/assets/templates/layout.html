@@ -26,6 +26,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   <link rel="icon" href="/static/favicon.svg?v={{.AssetV}}-{{.AccentC}}" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css?v={{.AssetV}}">
   <link rel="stylesheet" href="/static/accent.css?c={{.AccentC}}">
+  {{/* A Back/Forward to a page htmx has no snapshot of is a normal page
+       load. htmx's default is to refetch it as an htmx request, which the
+       list handlers answer with just their table — and that would be
+       swapped in as the whole page. */}}
+  <meta name="htmx-config" content='{"refreshOnHistoryMiss":true}'>
   <script src="/static/htmx.min.js?v={{.AssetV}}" defer></script>
   <script src="/static/app.js?v={{.AssetV}}" defer></script>
 </head>

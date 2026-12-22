@@ -170,6 +170,46 @@ async function waitUntilUp(base) {
     await page.keyboard.press('Escape');
     await closed();
 
+    // A history entry htmx has no snapshot for must come back as a whole
+    // page (a reload), not as the list partial swapped in as the page.
+    const whole = async where => {
+      await page.waitForSelector('#server-table-wrap table');
+      assert.equal(await page.locator('.shell').count(), 1, where + ': exactly one page shell');
+      assert.equal(await page.locator('.sidebar').count(), 1, where + ': exactly one sidebar');
+      assert.equal(await page.locator('#settings-dialog').count(), 1, where + ': exactly one dialog');
+    };
+    await page.goto(base + '/servers');
+    await sort(() => page.locator('#server-table-wrap th a[hx-push-url]').first().click());
+    await page.evaluate(() => sessionStorage.removeItem('htmx-history-cache'));
+    await page.goBack();
+    await page.waitForFunction(() => !location.search);
+    await whole('after a history miss');
+
+    // A tab that was open across the upgrade holds snapshots of the old
+    // shape: the whole <body>, shell wrapper and all. After the reload that
+    // brings in this app.js, Back must not restore one into the shell.
+    await sort(() => page.locator('#server-table-wrap th a[hx-push-url]').first().click());
+    await page.evaluate(() => {
+      const stale = '<div class="shell"><aside class="sidebar">stale snapshot</aside><main class="main">stale snapshot</main></div>';
+      const cache = JSON.parse(sessionStorage.getItem('htmx-history-cache'));
+      for (const entry of cache) entry.content = stale;
+      sessionStorage.setItem('htmx-history-cache', JSON.stringify(cache));
+      sessionStorage.removeItem('idlerthing.history-shape');
+    });
+    await page.reload();
+    assert.equal(await historyCache(), '', 'snapshots of the old shape must be dropped on load');
+    await page.goBack();
+    await page.waitForFunction(() => !location.search);
+    await whole('after Back to an old-shape snapshot');
+    assert(!(await page.content()).includes('stale snapshot'), 'the old-shape snapshot must not be restored');
+    // Snapshots of the current shape are kept across a reload.
+    await sort(() => page.locator('#server-table-wrap th a[hx-push-url]').first().click());
+    await page.reload();
+    assert((await historyCache()).includes('server-table-wrap'), 'current-shape snapshots survive a reload');
+    await page.goBack();
+    await page.waitForFunction(() => !location.search);
+    await whole('after Back to a current-shape snapshot');
+
     // The standalone page has no dialog: the same rejected save must not
     // grow a close button there.
     await page.goto(base + '/settings');
@@ -182,7 +222,7 @@ async function waitUntilUp(base) {
     assert.equal(await page.locator('h1.settings-title').count(), 1);
 
     assert.deepEqual(errors, []);
-    console.log('PASS: settings dialog open/close, history snapshot scope, Back/Forward, token never cached, rejected save, standalone page');
+    console.log('PASS: settings dialog open/close, history snapshot scope, Back/Forward, token never cached, history miss, old-shape snapshots, rejected save, standalone page');
   } finally {
     if (browser) await browser.close();
     instance.kill();
